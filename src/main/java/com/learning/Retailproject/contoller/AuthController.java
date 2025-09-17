@@ -1,0 +1,74 @@
+package com.learning.Retailproject.contoller;
+
+import com.learning.Retailproject.io.AuthRequest;
+import com.learning.Retailproject.io.AuthResponse;
+import com.learning.Retailproject.service.UserService;
+import com.learning.Retailproject.service.impl.AppUserDetailsService;
+import com.learning.Retailproject.util.JwtUtil;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Map;
+
+@RestController
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final PasswordEncoder passwordEncoder;
+
+    private final AuthenticationManager authenticationManager;
+
+    private final AppUserDetailsService appUserDetailsService;
+    
+    private final JwtUtil jwtUtil;
+
+    private final UserService userService;
+
+    @PostMapping("/login")
+    public AuthResponse login(@RequestBody AuthRequest request) throws Exception {
+
+        authenticate(request.getEmail(), request.getPassword());
+        final UserDetails userDetails = appUserDetailsService.loadUserByUsername(request.getEmail());
+       final String jwtToken = jwtUtil.generateToken(userDetails);
+       //TODO fetch the role form repo
+        String role = userService.getUSerRole(request.getEmail());
+
+        return new AuthResponse(request.getEmail(), role,jwtToken );
+
+
+
+    }
+
+    private void authenticate(String email, String password) throws Exception {
+
+        try{
+            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, password));
+
+
+
+        } catch (DisabledException e) {
+            throw  new Exception("User Disables");
+
+        } catch (BadCredentialsException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email or Password in incorrect");
+
+        }
+    }
+
+
+    @PostMapping("/encode")
+    public String encodePassword(@RequestBody Map<String, String> request){
+
+        return passwordEncoder.encode(request.get("password"));
+    }
+}
